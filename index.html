@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>DropX Telegram — Апгрейдер подарков и ⭐ Звёзд</title>
 <style>
   :root {
@@ -3665,6 +3665,29 @@ html body.sx.sx.sx.sx .btn-primary:disabled{background:rgba(121,0,230,.12)!impor
     border: 1px solid rgba(255,255,255,.08);
     flex-wrap: wrap;
   }
+</style>
+<style id="dxMobile">
+.dxm-e{margin-right:5px}
+button,.btn,.nav-tab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (max-width:720px),(pointer:coarse){
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+@media (max-width:720px){
+  html{-webkit-text-size-adjust:100%}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-top:env(safe-area-inset-top)!important;overflow-x:hidden}
+  input,select,textarea{font-size:16px!important}
+  .btn{min-height:42px}
+  .nav-tabs{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;z-index:9990;display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;gap:2px!important;margin:0!important;padding:6px 6px calc(6px + env(safe-area-inset-bottom))!important;background:rgba(12,19,30,.98);border:0!important;border-top:1px solid #223244!important;border-radius:0!important;scroll-snap-type:x proximity;scrollbar-width:none;box-shadow:0 -6px 20px rgba(0,0,0,.4)}
+  .nav-tabs::-webkit-scrollbar{display:none}
+  .nav-sep{display:none!important}
+  .nav-tab{flex:0 0 auto;min-width:66px;display:flex!important;flex-direction:column;align-items:center;gap:2px;padding:6px 8px!important;font-size:10.5px!important;line-height:1.15;white-space:nowrap;border-radius:12px!important;scroll-snap-align:center}
+  .nav-tab .dxm-e{display:block;margin:0;font-size:21px;line-height:1.1}
+  .modal-backdrop{align-items:flex-end!important;padding:0!important}
+  .modal{width:100%!important;max-width:100%!important;max-height:92dvh!important;border-radius:20px 20px 0 0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  #dxcFab{bottom:calc(84px + env(safe-area-inset-bottom))!important;right:12px!important}
+  .dxc-box{height:100dvh!important}
+  .dxc-bar{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body class="sx">
@@ -10991,7 +11014,156 @@ window.DX_COL_DATA={"b":[["Feldgrau","#899288","#5e6b63"],["Navy Blue","#6c9edd"
     return state.clans.find(c => Array.isArray(c.members) && c.members.some(m => String(m) === sid)) || null;
   }
 
-  function openPlayerProfileModal(userId) { dxOpenProfileOrig(userId); try { dxDecorateProfile(userId); } catch (e) {} }
+  /* ===== DX CHAT: личные сообщения в стиле Telegram, подарки, кик ===== */
+  const DXC_SESSION = Date.now();
+  function dxcBase() { let u = ""; try { u = localStorage.getItem("dropx_cloud_rtdb_url_v1") || ""; } catch (e) {} return String(u || "https://dropxupgrader-bb8b0-f0291-default-rtdb.europe-west1.firebasedatabase.app").replace(/\/+$/, ""); }
+  async function dxcGet(p) { try { const r = await fetch(dxcBase() + "/" + p + ".json", { cache: "no-store" }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+  async function dxcPut(p, v) { try { await fetch(dxcBase() + "/" + p + ".json", { method: "PUT", body: JSON.stringify(v) }); } catch (e) {} }
+  async function dxcPost(p, v) { try { await fetch(dxcBase() + "/" + p + ".json", { method: "POST", body: JSON.stringify(v) }); } catch (e) {} }
+  const dxcPair = (a, b) => [String(a), String(b)].sort().join("_");
+  let dxcPeer = null, dxcTimer = null, dxcSeen = {};
+  try { dxcSeen = JSON.parse(localStorage.getItem("dxc_seen") || "{}"); } catch (e) {}
+  function dxcColor(n) { let h = 0; String(n || "?").split("").forEach(c => { h = (h * 31 + c.charCodeAt(0)) % 360; }); return `linear-gradient(135deg,hsl(${h},70%,58%),hsl(${(h + 40) % 360},70%,42%))`; }
+  function dxcCss() {
+    if (document.getElementById("dxcCss")) return;
+    const s = document.createElement("style"); s.id = "dxcCss";
+    s.textContent = `#dxcWin{position:fixed;inset:0;z-index:99999;display:none;background:rgba(5,10,18,.6);backdrop-filter:blur(6px);align-items:center;justify-content:center}
+#dxcWin.open{display:flex}
+@keyframes dxcUp{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes dxcPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes dxcPulse{0%,100%{box-shadow:0 0 0 0 rgba(66,153,225,.5)}50%{box-shadow:0 0 0 12px rgba(66,153,225,0)}}
+.dxc-box{width:min(440px,100vw);height:min(660px,100vh);background:#0e1621;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.6);animation:dxcUp .25s ease}
+@media(max-width:500px){.dxc-box{border-radius:0}}
+.dxc-head{background:linear-gradient(180deg,#1f2e3d,#17212b);padding:12px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #0a121b}
+.dxc-ava{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.dxc-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(circle at 20% 10%,rgba(43,123,209,.10),transparent 45%),radial-gradient(circle at 85% 90%,rgba(168,85,247,.09),transparent 45%),#0e1621;scrollbar-width:thin;scrollbar-color:#2b3a4a transparent}
+.dxc-m{max-width:80%;padding:8px 11px 5px;border-radius:16px;font-size:14.5px;line-height:1.35;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.35);animation:dxcPop .18s ease}
+.dxc-m.me{align-self:flex-end;background:linear-gradient(135deg,#2f6ea5,#2b5278);border-bottom-right-radius:5px}
+.dxc-m.th{align-self:flex-start;background:#1b2a3a;border-bottom-left-radius:5px}
+.dxc-m.g{text-align:center;padding:12px 18px 6px;border:1px solid rgba(255,196,64,.55);background:linear-gradient(160deg,rgba(255,196,64,.18),rgba(168,85,247,.20))}
+.dxc-m.g .ge{font-size:38px;display:block;margin-bottom:2px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.dxc-m.g b{font-size:13.5px}
+.dxc-t{font-size:10.5px;opacity:.55;text-align:right;margin-top:2px}
+.dxc-bar{background:#17212b;padding:10px;display:flex;gap:8px;align-items:center;border-top:1px solid #0a121b}
+.dxc-bar input{flex:1;background:#0e1621;border:1px solid #223244;color:#fff;border-radius:22px;padding:11px 16px;font-size:14.5px;outline:none;transition:border-color .15s}
+.dxc-bar input:focus{border-color:#3b82c4}
+.dxc-b{background:none;border:0;color:#6ab3f3;font-size:21px;cursor:pointer;transition:transform .12s;padding:4px}
+.dxc-b:hover{transform:scale(1.15)}
+#dxcSend{background:linear-gradient(135deg,#4aa3f0,#2b7bd1);color:#fff;border-radius:50%;width:40px;height:40px;font-size:17px;padding:0}
+.dxc-row{padding:11px 14px;display:flex;gap:12px;align-items:center;cursor:pointer;border-bottom:1px solid #162230;transition:background .12s}
+.dxc-row:hover{background:#17212b}
+.dxc-dot{width:10px;height:10px;border-radius:50%;background:#4aa3f0;box-shadow:0 0 8px #4aa3f0}
+#dxcFab{position:fixed;right:16px;bottom:16px;z-index:9998;width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(135deg,#4aa3f0,#2b6cd1);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:dxcPulse 2.6s infinite;transition:transform .15s}
+#dxcFab:hover{transform:scale(1.1) rotate(-8deg)}
+#dxcFab i{position:absolute;top:-3px;right:-3px;background:#ef4444;font-style:normal;font-size:11px;font-weight:700;border-radius:10px;padding:2px 7px;border:2px solid #0e1621}
+#dxcWrite{background:linear-gradient(135deg,#4aa3f0,#2b6cd1)!important;border:0!important;color:#fff!important;border-radius:12px!important;font-weight:700}
+#dxcKick{border:1px solid rgba(255,107,107,.5)!important;border-radius:12px!important;background:rgba(255,107,107,.08)!important}
+#dxcKick:hover{background:rgba(255,107,107,.18)!important}`;
+    document.head.appendChild(s);
+  }
+  function dxcWin() {
+    dxcCss(); let w = document.getElementById("dxcWin");
+    if (!w) { w = document.createElement("div"); w.id = "dxcWin"; w.onclick = e => { if (e.target === w) dxcClose(); }; document.body.appendChild(w); }
+    return w;
+  }
+  function dxcClose() { dxcPeer = null; clearInterval(dxcTimer); dxcWin().classList.remove("open"); }
+  async function dxcRenderThread() {
+    if (document.hidden) return;
+    const me = getCurrentUser(); if (!me || !dxcPeer) return;
+    const peer = dxcPeer;
+    const data = await dxcGet("dropx_dm/" + dxcPair(me.id, peer));
+    const box = document.getElementById("dxcMsgs"); if (!box || peer !== dxcPeer) return;
+    const list = Object.values(data || {}).sort((a, b) => a.ts - b.ts).slice(-150);
+    const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+    box.innerHTML = list.map(m => { const t = new Date(m.ts); return `<div class="dxc-m ${String(m.f) === String(me.id) ? "me" : "th"}${m.g ? " g" : ""}">${m.g ? `<span class="ge">🎁</span><b>${escapeHtml(String(m.t || "").replace(/^Подарок: /, ""))}</b>` : escapeHtml(String(m.t || ""))}<div class="dxc-t">${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}</div></div>`; }).join("") || '<div style="margin:auto;opacity:.5">Напишите первое сообщение</div>';
+    if (stick) box.scrollTop = box.scrollHeight;
+    dxcSeen[peer] = Date.now(); try { localStorage.setItem("dxc_seen", JSON.stringify(dxcSeen)); } catch (e) {}
+  }
+  async function dxcSendMsg(peerId, extra) {
+    const me = getCurrentUser(); if (!me) return; const ts = Date.now();
+    await dxcPost("dropx_dm/" + dxcPair(me.id, peerId), Object.assign({ f: String(me.id), ts }, extra));
+    await dxcPut("dropx_dm_inbox/" + peerId + "/" + me.id, ts);
+  }
+  function dxcOpen(peerId) {
+    const me = getCurrentUser(); const u = state.users.find(x => String(x.id) === String(peerId));
+    if (!me) { showToast("Сначала войдите в аккаунт"); return; }
+    if (!u) return;
+    dxcPeer = String(peerId); const w = dxcWin();
+    w.innerHTML = `<div class="dxc-box"><div class="dxc-head"><button class="dxc-b" id="dxcBack">←</button><div class="dxc-ava" style="background:${dxcColor(u.login)}">${escapeHtml((u.login || "U").charAt(0).toUpperCase())}</div><div><b>${escapeHtml(u.login)}</b><div style="font-size:11px;opacity:.6">#${escapeHtml(String(u.id))}</div></div></div><div class="dxc-msgs" id="dxcMsgs"></div><div class="dxc-bar"><button class="dxc-b" id="dxcGift">🎁</button><input id="dxcIn" placeholder="Сообщение" maxlength="500" autocomplete="off"><button class="dxc-b" id="dxcSend">➤</button></div></div>`;
+    w.classList.add("open");
+    const send = async () => { const i = document.getElementById("dxcIn"); const t = i.value.trim(); if (!t) return; i.value = ""; await dxcSendMsg(peerId, { t }); dxcRenderThread(); };
+    document.getElementById("dxcSend").onclick = send;
+    document.getElementById("dxcIn").onkeydown = e => { if (e.key === "Enter") send(); };
+    document.getElementById("dxcBack").onclick = () => dxcList();
+    document.getElementById("dxcGift").onclick = () => dxcGiftPick(u);
+    clearInterval(dxcTimer); dxcRenderThread(); dxcTimer = setInterval(dxcRenderThread, 3000);
+  }
+  function dxcGiftPick(u) {
+    const me = getCurrentUser(); const inv = (me && me.inventory) || [];
+    if (!inv.length) { showToast("У вас нет подарков для отправки"); return; }
+    clearInterval(dxcTimer);
+    const m = document.getElementById("dxcMsgs");
+    m.style.padding = "0"; m.style.gap = "0";
+    m.innerHTML = inv.map((gid, i) => `<div class="dxc-row" data-i="${i}"><span>🎁</span><div>${escapeHtml(getGift(gid).name)}<div style="opacity:.6;font-size:12px">${Number(getGift(gid).price).toLocaleString("ru-RU")} ⭐</div></div></div>`).join("");
+    m.querySelectorAll(".dxc-row").forEach(r => r.onclick = async () => {
+      const me2 = getCurrentUser(); const idx = Number(r.dataset.i);
+      if (!me2 || idx < 0 || idx >= me2.inventory.length) return;
+      const gid = me2.inventory.splice(idx, 1)[0];
+      if (!Array.isArray(u.inventory)) u.inventory = [];
+      u.inventory.push(gid); me2.updatedAt = u.updatedAt = Date.now();
+      sendCloudInboxItem(u.id, { type: "skin", skinId: gid });
+      saveState(state); renderAll();
+      await dxcSendMsg(u.id, { t: "Подарок: " + getGift(gid).name, g: 1 });
+      showToast("🎁 Подарок отправлен"); dxcOpen(u.id);
+    });
+  }
+  async function dxcList() {
+    const me = getCurrentUser(); if (!me) { showToast("Сначала войдите в аккаунт"); return; }
+    const w = dxcWin(); dxcPeer = null; clearInterval(dxcTimer);
+    const inbox = (await dxcGet("dropx_dm_inbox/" + me.id)) || {};
+    const ids = Object.keys(inbox).sort((a, b) => inbox[b] - inbox[a]);
+    w.innerHTML = `<div class="dxc-box"><div class="dxc-head"><button class="dxc-b" id="dxcX">✕</button><b>Чаты</b></div><div class="dxc-msgs" style="padding:0;gap:0">${ids.map(id => { const u = state.users.find(x => String(x.id) === String(id)); const nw = inbox[id] > (dxcSeen[id] || 0); return `<div class="dxc-row" data-id="${escapeHtml(id)}"><div class="dxc-ava" style="background:${dxcColor(u && u.login)}">${escapeHtml(((u && u.login) || "?").charAt(0).toUpperCase())}</div><b style="flex:1">${escapeHtml(u ? u.login : "#" + id)}</b>${nw ? '<span class="dxc-dot"></span>' : ""}</div>`; }).join("") || '<div style="margin:auto;opacity:.5;padding:20px;text-align:center">Чатов пока нет.<br>Откройте профиль игрока и нажмите «Написать».</div>'}</div></div>`;
+    w.classList.add("open");
+    document.getElementById("dxcX").onclick = dxcClose;
+    w.querySelectorAll(".dxc-row").forEach(r => r.onclick = () => dxcOpen(r.dataset.id));
+  }
+  async function dxcPoll() {
+    if (document.hidden) return;
+    const me = getCurrentUser(); const fab = document.getElementById("dxcFab"); if (!fab) return;
+    if (!me) { fab.style.display = "none"; return; } fab.style.display = "";
+    const inbox = await dxcGet("dropx_dm_inbox/" + me.id); const kick = await dxcGet("dropx_kick/" + me.id);
+    let n = 0; for (const k in (inbox || {})) if (inbox[k] > (dxcSeen[k] || 0) && String(k) !== String(dxcPeer)) n++;
+    const badge = fab.querySelector("i"); badge.textContent = n || ""; badge.style.display = n ? "" : "none";
+    if (n > (dxcPoll.n || 0)) showToast("💬 Новое сообщение");
+    dxcPoll.n = n;
+    let done = 0; try { done = Number(localStorage.getItem("dxc_kick_done") || 0); } catch (e) {}
+    if (kick && Number(kick) > Math.max(done, DXC_SESSION - 30000) && getCurrentUser()) {
+      try { localStorage.setItem("dxc_kick_done", String(kick)); } catch (e) {}
+      state.currentUserId = null; saveState(state); dxcClose();
+      showToast("🚪 Администратор вышвырнул вас из аккаунта"); renderAll();
+    }
+  }
+  function dxcInit() {
+    if (document.getElementById("dxcFab")) return; dxcCss();
+    const b = document.createElement("button"); b.id = "dxcFab"; b.innerHTML = '✈️<i style="display:none"></i>'; b.onclick = dxcList;
+    document.body.appendChild(b); dxcPoll(); setInterval(dxcPoll, 8000); document.addEventListener("visibilitychange", function () { if (!document.hidden) dxcPoll(); });
+  }
+  setTimeout(dxcInit, 1500);
+  function dxChatDecorate(userId) {
+    const me = getCurrentUser(); const body = document.getElementById("playerViewBody");
+    const u = state.users.find(x => String(x.id) === String(userId));
+    if (!me || !body || !u || String(me.id) === String(userId)) return;
+    const bar = document.createElement("div"); bar.style.cssText = "display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap";
+    let h = '<button type="button" class="btn btn-primary" id="dxcWrite" style="flex:1">✈️ Написать</button>';
+    const canKick = isAdminUser(me) && ADMIN_ROLE_LEVEL[getAdminRole(me)] > ADMIN_ROLE_LEVEL[getAdminRole(u)];
+    if (canKick) h += '<button type="button" class="btn btn-ghost" id="dxcKick" style="flex:1;color:#ff6b6b">🚪 Кикнуть</button>';
+    bar.innerHTML = h; body.insertBefore(bar, body.children[1] || null);
+    document.getElementById("dxcWrite").onclick = () => { document.getElementById("playerViewModal").classList.remove("open"); dxcOpen(userId); };
+    const k = document.getElementById("dxcKick");
+    if (k) k.onclick = async () => { await dxcPut("dropx_kick/" + userId, Date.now()); showToast("🚪 " + u.login + " будет выкинут из аккаунта"); };
+  }
+
+  function openPlayerProfileModal(userId) { dxOpenProfileOrig(userId); try { dxDecorateProfile(userId); } catch (e) {} try { dxChatDecorate(userId); } catch (e) {} }
   function dxOpenProfileOrig(userId) {
     const u = state.users.find(x => String(x.id) === String(userId));
     const body = document.getElementById("playerViewBody");
@@ -17612,5 +17784,20 @@ setInterval(function(){
 .appeal-btns{display:flex;flex-direction:column;gap:8px}
 .appeal-btns .btn{width:100%;text-align:center;justify-content:center;text-decoration:none;padding:10px}
 </style>
+<script>
+(function(){
+  try {
+    document.querySelectorAll(".nav-tab").forEach(function(t){
+      var m = t.textContent.trim().match(/^(\S+)\s+([\s\S]+)$/);
+      if (m) t.innerHTML = '<span class="dxm-e">' + m[1] + '</span><span>' + m[2] + '</span>';
+    });
+    var nav = document.querySelector(".nav-tabs");
+    if (nav) nav.addEventListener("click", function(e){
+      var t = e.target.closest(".nav-tab");
+      if (t && t.scrollIntoView) setTimeout(function(){ t.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"}); }, 50);
+    });
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
